@@ -8,6 +8,10 @@ the browser.
 
 Built as the final project (UAS) for **Web Programming 2**, following the official project brief.
 
+**Live demo:** <https://cargotrace.free.nf> — REST API base: `https://cargotrace.free.nf/api`
+Use the demo accounts below (password `password`); the deployment notes live in
+[`deploy/infinityfree/README.md`](deploy/infinityfree/README.md).
+
 ---
 
 ## Table of contents
@@ -94,7 +98,7 @@ All guarantees live in `app/Services` and run inside database transactions with 
 Prerequisites: PHP 8.2+, Composer, Node.js 20+, MySQL/MariaDB (XAMPP is fine).
 
 ```bash
-git clone <repository-url> cargotrace
+git clone https://github.com/jeyy-1/Cargo-trace-laravel.git cargotrace
 cd cargotrace
 
 composer install
