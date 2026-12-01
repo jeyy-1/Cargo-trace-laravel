@@ -1,0 +1,70 @@
+name: Deploy to InfinityFree
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: infinityfree-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: bcmath, curl, dom, fileinfo, mbstring, openssl, pdo_mysql, tokenizer, xml, zip
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-dev --optimize-autoloader --prefer-dist --no-interaction --no-progress
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Build front-end assets
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Assemble deployment directory
+        run: |
+          mkdir -p deploy-dist
+          cp -R app bootstrap config database public resources routes storage artisan composer.json composer.lock deploy-dist/
+          cp deploy/infinityfree/root.htaccess deploy-dist/.htaccess
+          cp .env.example deploy-dist/.env.example
+          mkdir -p deploy-dist/storage/framework/cache/data \
+                   deploy-dist/storage/framework/sessions \
+                   deploy-dist/storage/framework/views \
+                   deploy-dist/storage/logs \
+                   deploy-dist/bootstrap/cache
+          if [ -f deploy-dist/.env ]; then
+            echo "Refusing to deploy .env"
+            exit 1
+          fi
+
+      - name: Deploy over FTPS
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          if [ -z "$FTP_PASSWORD" ]; then
+            echo "::error::Add FTP_SERVER, FTP_USERNAME and FTP_PASSWORD in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lftp
+          printf 'machine %s login %s password %s\n' "$FTP_SERVER" "$FTP_USERNAME" "$FTP_PASSWORD" > "$HOME/.netrc"
+          chmod 600 "$HOME/.netrc"
+          lftp -c "set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate no; set net:max-retries 5; set net:timeout 30; set net:reconnect-interval-base 10; set net:reconnect-interval-max 60; open $FTP_SERVER; mirror -R --parallel=1 --verbose=1 --no-perms deploy-dist/ /htdocs/"

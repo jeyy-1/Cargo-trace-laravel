@@ -1,0 +1,19 @@
+# CargoTrace on InfinityFree
+# The account web root is always htdocs and cannot be changed, so every
+# request is served through Laravel's public/ directory. Files such as
+# /.env or /vendor/... map to /public/.env and /public/vendor/... which do
+# not exist, so they return 404 instead of leaking.
+
+Options -Indexes
+RewriteEngine On
+
+# Requests that already target public/ are served as-is (stops rewrite loops).
+RewriteRule ^public/ - [L]
+
+# Front controller for the site root.
+RewriteCond %{REQUEST_URI} !^/public/
+RewriteRule ^$ public/index.php [L]
+
+# Everything else goes through public/.
+RewriteCond %{REQUEST_URI} !^/public/
+RewriteRule ^(.*)$ public/$1 [L]
